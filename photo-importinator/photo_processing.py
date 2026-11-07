@@ -288,7 +288,7 @@ class MoveTask(Task):
             self._convert()
         # TODO: Further error checking/reporting here?
     def print_status(self):
-        print(f"{self.source_file}\n  Format: {self.file_type} * Convert: {self.convert} * Dry run: {self.dry_run}\n :right_arrow: {self.target_file}")
+        print(f"{self.source_file}\n  Format: {self.file_type} * Convert: {self.convert} * Dry run: {self.dry_run}\n {Emoji.MOVE} {self.target_file}")
 
 ###### Import queue ######################################################
 

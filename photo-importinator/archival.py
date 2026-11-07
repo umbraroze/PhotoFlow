@@ -73,7 +73,7 @@ def unpack_all(configuration:Configuration):
     # Print the configuration
     print_boxed_text("UNPACK")
     print(f" - Camera: {configuration.camera}")
-    print(f" - Cloud drive: :cloud: {configuration.card}")
+    print(f" - Cloud drive: {Emoji.CLOUD} {configuration.card}")
     if configuration.dry_run:
         print(" - Dry run")
     if configuration.leave_originals:
@@ -110,11 +110,11 @@ def unpack_all(configuration:Configuration):
                         continue
                     if not configuration.dry_run:
                         archive_file.extract(entry, source)
-                        print(f":white_check_mark-emoji: Extracted {out_path}")
+                        print(f"{Emoji.SUCCESS} Extracted {out_path}")
                         logger.debug(f"Unpacked {out_path}")
                         total_count = total_count + 1
                     else:
-                        print(f":cross_mark_button-emoji: [yellow]Skipped: {out_path}[/yellow] (Dry run)")
+                        print(f"{Emoji.SKIP} [yellow]Skipped: {out_path}[/yellow] (Dry run)")
                         logger.debug(f"Dry run: would have unpacked {out_path}")
                     bar.update(bar_task,advance=1)
             if not (configuration.leave_originals or configuration.dry_run):
