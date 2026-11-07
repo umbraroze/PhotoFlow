@@ -9,5 +9,6 @@ dependencies = [
     'py7zr',
     'typer',
     'rich',
+    'wcwidth',
     'deprecated',
 ]
