@@ -143,9 +143,7 @@ def enumerate_source(source:Path) -> list:
 
     Will throw exception if running into a file that is not readable."""
 
-    # TODO: We should probably do the whole enumeration of sources and what will
-    # happen to those files first so we don't need to do that again when we import
-    # stuff.
+    # TODO: See Issue #8 for the next generation enumeration discussion.
 
     source_files = []
     for root, _, files in os.walk(source):

@@ -116,9 +116,9 @@ class Task(ABC):
         def __str__(self):
             return f'{self.name.capitalize()}'
     status:Status = Status.UNKNOWN
-    start_time:time = None
-    end_time:time = None
-    total_time:float = None
+    start_time: float | None = None
+    end_time: float | None = None
+    total_time: float| None = None
 
     @abstractmethod
     def _execute(self):
@@ -131,20 +131,28 @@ class Task(ABC):
         self.start_time = time.time()
         self._execute()
         self.end_time = time.time()
+        # Shut up, linter
+        assert self.start_time is not None
+        assert self.end_time is not None
+        # ...Thank you.
         self.total_time = self.end_time - self.start_time
 
 @dataclass
 class BackupTask(Task):
     """A task for performing backups. Will pack files from source folder to an archive file."""
-    source: Path = None
-    target: Path = None
-    skip:bool = False
+    source: Path | None = None
+    target: Path | None = None
+    skip: bool = False
     def __init__(self,configuration:Configuration):
+        assert configuration.backup_path is not None
+        assert configuration.source_path is not None
         if configuration.dry_run or configuration.skip_backup:
             self.skip = True
         self.target = configuration.backup_path / Path(f"{configuration.camera}_{configuration.date_to_filename()}.7z")
         self.source = configuration.source_path
     def _execute(self):
+        assert self.source is not None
+        assert self.target is not None
         if not self.skip:
             logger.info(f"Backup: {self.source} to {self.target}")
             print(f"Backing up from {self.source} to {self.target}...")
@@ -160,18 +168,21 @@ class BackupTask(Task):
 class MoveTask(Task):
     """Task representing image moving or conversion."""
 
-    source_file:Path = None
-    target_file:Path = None
-    pertinent_date:datetime = None
-    file_type:str = None
-    convert:bool = False
-    dry_run:bool = False
-    skip_import:bool = False
-    leave_originals:bool = False
-    overwrite_target:bool = False
-    dnglab_path:Path = None
-    dnglab_flags:list = None
-    def __init__(self,configuration:Configuration,source_file:Path,target_file:Path,pertinent_date:datetime=None):
+    source_file: Path | None = None
+    target_file: Path | None = None
+    pertinent_date: datetime.datetime | None = None
+    file_type: str | None = None
+    convert: bool = False
+    dry_run: bool = False
+    skip_import: bool = False
+    leave_originals: bool = False
+    overwrite_target: bool = False
+    dnglab_path: Path | None = None
+    dnglab_flags: list | None = None
+    def __init__(self,configuration: Configuration,
+                 source_file: Path,
+                 target_file: Path,
+                 pertinent_date: datetime.datetime | None = None):
         # Note: configuration is only read, not stored.
         # TODO: Is it really such a bad thing not to store the configuration locally?
         self.source_file = source_file
@@ -184,6 +195,7 @@ class MoveTask(Task):
         self.leave_originals = configuration.leave_originals
         self.overwrite_target = configuration.overwrite_target
         if self.convert:
+            assert self.target_file is not None
             self.target_file = dng_suffix_for(self.target_file)
         self.status = Task.Status.READY
         self.dnglab_path = configuration.dnglab_path
@@ -193,6 +205,8 @@ class MoveTask(Task):
         """Will either move the file to target folder, or copy it,
         depending on whether we want to leave the originals."""
         # TODO: Error checking?
+        assert self.source_file is not None
+        assert self.target_file is not None
         move_msg(self.source_file,self.target_file)
         if self.leave_originals:                
             shutil.copy(self.source_file,self.target_file)
@@ -205,6 +219,9 @@ class MoveTask(Task):
     def _convert(self):
         """Convert the raw file using dnglab and remove the original
         (if desired)."""
+        assert self.source_file is not None
+        assert self.target_file is not None
+        assert self.dnglab_path is not None
         convert_msg(self.source_file,self.target_file)
         logger.info(f"Converting: {self.source_file} to {self.target_file}")
         self.status = Task.Status.RUNNING
@@ -271,6 +288,8 @@ class MoveTask(Task):
             self.status = Task.Status.DONE
 
     def _execute(self):
+        assert self.source_file is not None
+        assert self.target_file is not None
         if self.skip_import or self.dry_run:
             logger.info(f"Skipped: {self.source_file} to {self.target_file}")
             skip_warn(f"Skipped: {self.source_file} to {self.target_file}")
@@ -295,8 +314,8 @@ class MoveTask(Task):
 class ImportQueue:
     """The main photo import queue."""
 
-    _config:Configuration = None
-    running_stats:RunningStats = None
+    _config: Configuration
+    running_stats: RunningStats
     jobs:list = []
 
     day_counts:dict = {}
@@ -309,15 +328,18 @@ class ImportQueue:
 
     def populate(self):
         """Populates the job queue. Will walk the source folder, create tasks, and add them to the queue."""
+
+        # TODO: See Issue #8 for the next generation enumeration discussion.
+
         source_dirs = self._config.get_source_folders()
         for source_path in source_dirs:
             print(f"Processing source path: {source_path}")
             for root, dirs, files in os.walk(source_path):
                 for file in files:
                     # Get the file's full name
-                    fqfile = Path(root) / file
+                    fq_file = Path(root) / file
                     # Skip non-files
-                    if not os.path.isfile(fqfile):
+                    if not os.path.isfile(fq_file):
                         continue
                     # Is this one of the files we want to ignore?
                     if self._config.ignore is not None:
@@ -326,21 +348,22 @@ class ImportQueue:
                             if str(file) == ignored:
                                 ign = True
                         if ign == True:
-                            logger.info(f"{fqfile} ignored")
-                            skip_warn(f"{fqfile} ignored")
+                            logger.info(f"{fq_file} ignored")
+                            skip_warn(f"{fq_file} ignored")
                             continue
                     # OK, we're now positive we have a file we need to deal with somehow.
                     # Read the date.
-                    date = read_date(fqfile)
+                    date = read_date(fq_file)
                     if date is None:
-                        logger.warning(f"File {fqfile} cannot be read by Exiv2. Skipping.")
-                        skip_warn(f"Date for {fqfile} cannot be read. Skipping.")
+                        logger.warning(f"File {fq_file} cannot be read by Exiv2. Skipping.")
+                        skip_warn(f"Date for {fq_file} cannot be read. Skipping.")
                         continue
                     # Figure out target directory and file name.
+                    assert self._config.target_path is not None
                     target_dir = self._config.target_path / self._config.date_to_path(date)
                     target_file = target_dir / file
                     # Create the actual move task and put it in the queue.
-                    task = MoveTask(self._config,fqfile,target_file,date)
+                    task = MoveTask(self._config,fq_file,target_file,date)
                     self.jobs.append(task)
 
     

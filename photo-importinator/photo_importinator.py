@@ -35,72 +35,7 @@ app = typer.Typer(name="photo_importinator",
                   no_args_is_help=True)
 config = Configuration()
 
-@app.command(name="import",
-             help="Import from the specified camera.")
-def command_import(
-    camera:
-        Annotated[str,
-            typer.Argument(help="Camera name.")],
-    configuration_file:
-        Annotated[Path,
-            typer.Option("--configuration-file","-C",
-                help="Configuration file.")] =
-            Configuration.default_configuration_path(),
-    target:
-        Annotated[str,
-            typer.Option("--target","-T",
-                help="Target to import to. Default specified in configuration file.")]
-            = None,
-    card:
-        Annotated[str,
-            typer.Option("--card","-c",
-                help="Card to import from. Default specified in configuration file.")]
-            = None,
-    date:
-        Annotated[datetime.datetime,
-            typer.Option(formats=['%Y-%m-%d'],
-                help="Date for the backup file name. (Time portion is ignored.)")]
-            = str(datetime.date.today()),
-    skip_backup:
-        Annotated[bool,
-            typer.Option(help="Skip the backup phase.")]
-            = False,
-    skip_import:
-        Annotated[bool,
-            typer.Option(help="Skip the import phase.")]
-            = False,
-    dry_run: Annotated[bool,
-            typer.Option(help="Explain what would be done, but do nothing.")]
-            = False,
-    leave_originals:
-        Annotated[bool,
-            typer.Option(help="Leave original files on the card.")]
-            = False,
-    overwrite_target:
-        Annotated[bool,
-            typer.Option(help="If target files exist, overwrite them instead of skipping.")]
-            = False):
-    # Configuration
-    config.action = Configuration.Action.IMPORT
-    config.configuration_file = configuration_file
-    config.target = target
-    config.card = card
-    config.date = date
-    config.skip_backup = skip_backup
-    config.skip_import = skip_import
-    config.dry_run = dry_run
-    config.leave_originals = leave_originals
-    config.overwrite_target = overwrite_target
-    config.camera = camera
-    logger.info('ACTION: Import')
-    config.read_configuration()
-    config.parse_configuration()
-    config.find_source_path()
-    config.validate()
-    # Time for action
-
-    start_time = time.time()
-
+def command_import_preflight_confirmation():
     # Print the banner and relevant settings
     print_boxed_text("PHOTO IMPORTINATOR")
 
@@ -147,6 +82,80 @@ def command_import(
         print("\nImport cancelled.")
         sys.exit(0)
 
+@app.command(name="import",
+             help="Import from the specified camera.")
+def command_import(
+    camera:
+        Annotated[str,
+            typer.Argument(help="Camera name.")],
+    configuration_file:
+        Annotated[Path,
+            typer.Option("--configuration-file","-C",
+                help="Configuration file.")] =
+            Configuration.default_configuration_path(),
+    target:
+        Annotated[str | None,
+            typer.Option("--target","-T",
+                help="Target to import to. Default specified in configuration file.")]
+            = None,
+    card:
+        Annotated[str | None,
+            typer.Option("--card","-c",
+                help="Card to import from. Default specified in configuration file.")]
+            = None,
+    date:
+        Annotated[datetime.datetime,
+            typer.Option(formats=['%Y-%m-%d'],
+                help="Date for the backup file name. (Time portion is ignored.)")]
+            = datetime.datetime.today(),
+    skip_backup:
+        Annotated[bool,
+            typer.Option(help="Skip the backup phase.")]
+            = False,
+    skip_import:
+        Annotated[bool,
+            typer.Option(help="Skip the import phase.")]
+            = False,
+    dry_run: Annotated[bool,
+            typer.Option(help="Explain what would be done, but do nothing.")]
+            = False,
+    leave_originals:
+        Annotated[bool,
+            typer.Option(help="Leave original files on the card.")]
+            = False,
+    overwrite_target:
+        Annotated[bool,
+            typer.Option(help="If target files exist, overwrite them instead of skipping.")]
+            = False):
+    # Set the action
+    config.action = Configuration.Action.IMPORT
+    # Pass the rest of the command line arguments to the configuration
+    config.configuration_file = configuration_file
+    config.target = target
+    config.card = card
+    config.date = date
+    config.skip_backup = skip_backup
+    config.skip_import = skip_import
+    config.dry_run = dry_run
+    config.leave_originals = leave_originals
+    config.overwrite_target = overwrite_target
+    config.camera = camera
+    # Finalise the configuration
+    logger.info('ACTION: Import')
+    config.read_configuration()
+    config.parse_configuration()
+    config.find_source_path()
+    config.validate()
+    # Configuration should now be finalised and valid.
+
+    # TODO: Here, we should build the source list. See Issue #8.
+
+    # Ask the user a configuration if the things look good so far
+    command_import_preflight_confirmation()
+
+    # Start the stopwatch.
+    start_time = time.time()
+
     # Create and run the backup task.
     backup_task = BackupTask(config)
     backup_task.execute()
@@ -159,12 +168,13 @@ def command_import(
     # Print out some final stats.
     queue.print_status()
 
+    # Stop the stopwatch, print the total time.
     end_time = time.time()
     total_time = str(datetime.timedelta(seconds=int(end_time - start_time)))
-
     print(f"\nTotal time: {total_time}")
     logger.info(f'Import finished, total time: {total_time}')
 
+    # Done! Exit successfully.
     sys.exit(0)
 
 @app.command(name="list",
@@ -244,7 +254,7 @@ def command_scan(
                 help="Configuration file.")] =
             Configuration.default_configuration_path(),
     card:
-        Annotated[str,
+        Annotated[str | None,
         typer.Option("--card", "-c",
                  help="Card to import from. Default specified in configuration file.")]
             = None):
@@ -274,7 +284,7 @@ def command_unpack(
                  help="Configuration file.")]
         = Configuration.default_configuration_path(),
     card:
-        Annotated[str,
+        Annotated[str | None,
         typer.Option("--card", "-c",
                      help="Card to import from. Default specified in configuration file.")]
         = None,
