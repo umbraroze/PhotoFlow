@@ -314,8 +314,8 @@ def command_unpack(
     config.find_source_path()
     config.validate()
     # Time for action
-    archival.unpack_all(config)
-    sys.exit(0)
+    result = archival.unpack_all(config)
+    sys.exit(1 if result.has_errors else 0)
 
 ###### Main program ######################################################
 
